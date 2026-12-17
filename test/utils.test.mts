@@ -11,9 +11,14 @@ const plansDir = join(root, '.claude/plans');
 mkdirSync(plansDir, { recursive: true });
 process.env.INIT_CWD = root;
 
-const { sha, splitPaths, verdictIsPass, resolvePlan, isFile } = await import(
-  '#src/utils.mjs'
-);
+const {
+  sha,
+  splitPaths,
+  verdictIsPass,
+  resolvePlan,
+  resolveReportPath,
+  isFile,
+} = await import('#src/utils.mjs');
 
 describe('verdictIsPass', () => {
   it('passes on a final PASS line', () => {
@@ -161,5 +166,57 @@ describe('resolvePlan', () => {
 
   it('returns undefined when nothing matches', () => {
     assert.equal(resolvePlan('does-not-exist'), undefined);
+  });
+});
+
+describe('resolveReportPath', () => {
+  const now = new Date('2026-01-02T03:04:05.678Z');
+  const name = 'audit-plan-my-plan-2026-01-02T03-04-05.md';
+  const plan = join(plansDir, 'my-plan.md');
+
+  afterEach(() => {
+    process.env.INIT_CWD = root;
+  });
+
+  it('defaults to a timestamped file in INIT_CWD', () => {
+    assert.equal(resolveReportPath(undefined, plan, now), join(root, name));
+  });
+
+  it('accepts a file path relative to INIT_CWD', () => {
+    assert.equal(
+      resolveReportPath('out/report.md', plan, now),
+      join(root, 'out/report.md'),
+    );
+  });
+
+  it('appends .md when missing', () => {
+    assert.equal(
+      resolveReportPath('report', plan, now),
+      join(root, 'report.md'),
+    );
+    assert.equal(
+      resolveReportPath('report.txt', plan, now),
+      join(root, 'report.txt.md'),
+    );
+  });
+
+  it('keeps an absolute path', () => {
+    const file = join(root, 'abs', 'r.md');
+    assert.equal(resolveReportPath(file, plan, now), file);
+  });
+
+  it('uses the default name inside an existing directory', () => {
+    mkdirSync(join(root, 'reports'), { recursive: true });
+    assert.equal(
+      resolveReportPath('reports', plan, now),
+      join(root, 'reports', name),
+    );
+  });
+
+  it('treats a trailing slash as a directory', () => {
+    assert.equal(
+      resolveReportPath('new-dir/', plan, now),
+      join(root, 'new-dir', name),
+    );
   });
 });

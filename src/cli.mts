@@ -14,9 +14,19 @@ import {
   REQUIRED_CLEAN,
   TURN_CAP,
 } from '#src/constants.mjs';
-import { colors, errorColors } from '#src/logging.mjs';
+import {
+  colors,
+  errorColors,
+  logReportWritten,
+  startReport,
+} from '#src/logging.mjs';
 import { main } from '#src/main.mjs';
-import { isFile, resolvePlan, splitPaths } from '#src/utils.mjs';
+import {
+  isFile,
+  resolvePlan,
+  resolveReportPath,
+  splitPaths,
+} from '#src/utils.mjs';
 
 const USAGE = `
 Usage: 
@@ -35,6 +45,10 @@ Options:
   --fix-effort      the effort level for the fix phase: ${EFFORT_LEVELS.join(' | ')} (default: ${FIX_EFFORT})
   --required-clean  consecutive clean audits required before declaring convergence (default: ${REQUIRED_CLEAN})
   --turn-cap        the maximum tool-use round trips per audit or fix call (default: ${TURN_CAP})
+  --report          also write the output to a markdown file (default: false)
+  --report-file <path>
+                    write the report here, a file or directory (turns on --report)
+                    (default: ./audit-plan-<plan>-<timestamp>.md)
   -h, --help        show this help message
 
   Only ${colors.pass('<plan>')} is required 
@@ -53,6 +67,8 @@ let parsed: {
     'fix-effort': string;
     'required-clean': string;
     'turn-cap': string;
+    report: boolean;
+    'report-file'?: string;
     help: boolean;
   };
   positionals: string[];
@@ -71,13 +87,17 @@ try {
       'fix-effort': { type: 'string', default: FIX_EFFORT },
       'required-clean': { type: 'string', default: String(REQUIRED_CLEAN) },
       'turn-cap': { type: 'string', default: String(TURN_CAP) },
+      report: { type: 'boolean', default: false },
+      'report-file': { type: 'string' },
       help: { type: 'boolean', short: 'h', default: false },
     },
   });
 } catch (err) {
-  console.error(
-    `${errorColors.error(`error: ${(err as Error).message}`)}\n${USAGE}`,
-  );
+  const { message } = err as Error;
+  const hint = message.includes("'--report-file <value>' argument missing")
+    ? '\nhint: pass a file or directory, or use --report for the default location'
+    : '';
+  console.error(`${errorColors.error(`error: ${message}${hint}`)}\n${USAGE}`);
   process.exit(2);
 }
 
@@ -150,6 +170,22 @@ const fixEffort = effort('--fix-effort', values['fix-effort']);
 
 const scopePaths = splitPaths(values.paths);
 
+let reportPath: string | undefined;
+
+if (values.report || values['report-file'] !== undefined) {
+  reportPath = resolveReportPath(values['report-file'], plan);
+  try {
+    startReport(reportPath, plan);
+  } catch (err) {
+    console.error(
+      errorColors.error(
+        `error: cannot write report to ${reportPath}: ${(err as Error).message}`,
+      ),
+    );
+    process.exit(2);
+  }
+}
+
 const result = await main({
   plan,
   scopePaths,
@@ -162,5 +198,7 @@ const result = await main({
   requiredClean,
   turnCap,
 });
+
+if (reportPath) logReportWritten(reportPath);
 
 process.exit(result);
