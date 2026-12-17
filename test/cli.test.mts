@@ -99,4 +99,22 @@ describe('cli', () => {
       });
     }
   });
+
+  it('points at --report when --report-file has no value', () => {
+    const cwd = withPlans('plan.md');
+    const { code, stderr } = cli(['plan', '--report-file'], cwd);
+    assert.equal(code, 2);
+    assert.match(stderr, /use --report for the default location/);
+  });
+
+  it('exits 2 when the report file cannot be written', () => {
+    const cwd = withPlans('plan.md');
+    writeFileSync(join(cwd, 'blocker'), '');
+    const { code, stderr } = cli(
+      ['plan', '--report-file', 'blocker/report.md'],
+      cwd,
+    );
+    assert.equal(code, 2);
+    assert.match(stderr, /cannot write report to .*blocker\/report\.md/);
+  });
 });

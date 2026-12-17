@@ -67,6 +67,8 @@ The repo root is the enclosing git repo, or the current directory if you're not 
 | `--fix-effort` | `medium` | `low` \| `medium` \| `high` \| `xhigh` \| `max` |
 | `--required-clean` | `2` | Consecutive clean audits required to converge. |
 | `--turn-cap` | `30` | Max tool-use round trips per audit or fix call. |
+| `--report` | `false` | Also write the output to a markdown file. |
+| `--report-file <path>` | `./audit-plan-<plan>-<timestamp>.md` | Write the report here (turns on `--report`). A file, or a directory to put the default name in. `.md` is appended if missing. |
 | `-h, --help` | | Show help. |
 
 ### Examples
@@ -77,6 +79,12 @@ audit-plan add-auth
 
 # Scope the audit and let it run tests
 audit-plan ./plans/refactor.md --paths src/api,src/db --run-tests "pnpm test"
+
+# Save the output to ./audit-plan-add-auth-<timestamp>.md
+audit-plan add-auth --report
+
+# Save the output to a custom location
+audit-plan add-auth --report-file reports/add-auth.md
 
 # Cheaper, faster run
 audit-plan add-auth --audit-model sonnet --audit-effort medium --required-clean 1

@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict';
-import { appendFileSync, mkdtempSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { beforeEach, describe, it, mock } from 'node:test';
+import { afterEach, beforeEach, describe, it, mock } from 'node:test';
+import { startReport, stopReport } from '#src/logging.mjs';
 import {
   type MainArgs,
   main,
@@ -193,6 +199,39 @@ describe('main', () => {
       assert.equal(fix.permissionMode, 'bypassPermissions');
       assert.equal(fix.effort, 'low');
       assert.equal(fix.turnCap, 5);
+    });
+  });
+
+  describe('report', () => {
+    afterEach(stopReport);
+
+    it('mirrors the run into a markdown file', async () => {
+      const report = join(root, `report-${n}.md`);
+      startReport(report, plan);
+      const { runAgent } = fakeRunner([FAIL, EDIT, PASS]);
+      await main(args({ requiredClean: 1 }), runAgent);
+
+      const md = readFileSync(report, 'utf8');
+      assert.match(md, /^# audit-plan report\n/);
+      assert.ok(md.includes(`- Plan: \`${plan}\``));
+      assert.match(md, /## Iteration 1: AUDIT \(audit-model\/high\)/);
+      assert.match(md, /bad\nVERDICT: FAIL/);
+      assert.match(md, /## Iteration 1: FIX \(fix-model\/medium\)/);
+      assert.match(md, /edited the plan/);
+      assert.match(md, /_plan updated -> re-auditing\.\.\._/);
+      assert.match(md, /## Iteration 2: AUDIT/);
+      assert.match(md, /\*\*Clean audit \(1\/1\)\*\*/);
+      assert.match(
+        md,
+        /\*\*\[\+\] Converged after 2 iterations\. Total \$3\.0000\*\*/,
+      );
+    });
+
+    it('writes nothing when no report was started', async () => {
+      const report = join(root, `no-report-${n}.md`);
+      const { runAgent } = fakeRunner([PASS, PASS]);
+      await main(args(), runAgent);
+      assert.throws(() => readFileSync(report));
     });
   });
 });

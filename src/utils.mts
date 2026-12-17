@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { basename, extname, join, resolve } from 'node:path';
 import { PLANS_DIR } from '#src/constants.mjs';
 
 export function sha(path: string): string {
@@ -38,6 +38,31 @@ export function resolvePlan(arg: string): string | undefined {
   ];
 
   return candidates.find(isFile);
+}
+
+/**
+ * Where to write the markdown report. With no `arg`, a timestamped file in the
+ * directory you ran the command from. `arg` may be a file or a directory (an
+ * existing one, or one ending in `/`); a missing `.md` extension is appended.
+ */
+export function resolveReportPath(
+  arg: string | undefined,
+  plan: string,
+  now = new Date(),
+): string {
+  const callerDir = process.env.INIT_CWD ?? process.cwd();
+  const stamp = now.toISOString().slice(0, 19).replace(/:/g, '-');
+  const defaultName = `audit-plan-${basename(plan, extname(plan))}-${stamp}.md`;
+
+  if (!arg) return resolve(callerDir, defaultName);
+
+  const target = resolve(callerDir, arg);
+  const isDir =
+    /[\\/]$/.test(arg) ||
+    (existsSync(target) && statSync(target).isDirectory());
+
+  if (isDir) return join(target, defaultName);
+  return extname(target).toLowerCase() === '.md' ? target : `${target}.md`;
 }
 
 export function findRepoRoot(): string {
